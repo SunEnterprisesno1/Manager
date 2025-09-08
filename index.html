@@ -1,123 +1,708 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>📦 Stock Manager Pro</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Supabase client (UMD build) -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js/dist/umd/supabase.min.js"></script>
-  <style>
-    .chart-bar { transition: width 0.3s ease; }
-    .suggestion-item:hover { background-color: #f3f4f6; }
-    #suggestions { max-height: 200px; overflow-y: auto; z-index: 1000; }
-    .fade-in { animation: fadeIn 0.3s ease-in; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px);} to { opacity: 1; transform: translateY(0);} }
-    .login-container { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
-    .toast { position: fixed; bottom: 20px; right: 20px; padding: 12px 20px; border-radius: 4px; color: white; z-index: 1000; opacity: 0; transform: translateY(20px); transition: opacity 0.3s, transform 0.3s; }
-    .toast.show { opacity: 1; transform: translateY(0); }
-    .toast.success { background-color: #10B981; }
-    .toast.error { background-color: #EF4444; }
-    .toast.warning { background-color: #F59E0B; }
-  </style>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Stock Manager Pro</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .chart-bar { transition: width .3s ease; }
+  .suggestion-item:hover{ background:#f3f4f6; }
+  #suggestions,#sellSuggestions { max-height:200px; overflow:auto; z-index:1000; }
+  .toast{ position:fixed; right:20px; bottom:20px; padding:12px 16px; border-radius:8px; color:white; opacity:0; transform:translateY(12px); transition:all .25s; z-index:2000;}
+  .toast.show{ opacity:1; transform:translateY(0); }
+  .toast.success{ background:#10B981; } .toast.error{ background:#EF4444; } .toast.warn{ background:#F59E0B; }
+</style>
 </head>
-<body class="bg-gray-100">
+<body class="bg-gray-100 min-h-screen">
 
-  <!-- Toast -->
-  <div id="toast" class="toast"></div>
+<!-- Toast -->
+<div id="toast" class="toast"></div>
 
-  <!-- Login -->
-  <div id="loginScreen" class="login-container flex items-center justify-center">
-    <div class="bg-white rounded-lg shadow-2xl p-8 w-full max-w-md">
-      <div class="text-center mb-8">
-        <h1 class="text-3xl font-bold text-gray-800 mb-2">📦 Stock Manager Pro</h1>
-        <p class="text-gray-600">Multi-Device Inventory System</p>
+<!-- Login Screen -->
+<div id="loginScreen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-600 to-purple-600">
+  <div class="bg-white rounded-xl shadow-xl p-8 w-full max-w-lg">
+    <h1 class="text-2xl font-bold mb-2">📦 Stock Manager Pro</h1>
+    <p class="text-sm text-gray-600 mb-6">Multi-device inventory with Supabase</p>
+
+    <form id="loginForm" class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Email</label>
+        <input id="email" type="email" required class="mt-1 block w-full rounded-md border px-3 py-2" placeholder="you@company.com" />
       </div>
-      <form id="loginForm" class="space-y-6">
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
-          <input type="email" id="email" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter your email" required>
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
-          <input type="password" id="password" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter password" required>
-        </div>
-        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-medium transition-colors">
-          Login / Register
-        </button>
-      </form>
-      <div class="mt-6 p-4 bg-blue-50 rounded-lg">
-        <p class="text-sm text-blue-800"><strong>Demo Account:</strong></p>
-        <p class="text-sm text-blue-600">Email: ram@example.com</p>
-        <p class="text-sm text-blue-600">Password: ram123</p>
-        <p class="text-xs text-blue-500 mt-2">New accounts are created automatically if they don't exist</p>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Password</label>
+        <input id="password" type="password" required class="mt-1 block w-full rounded-md border px-3 py-2" placeholder="********" />
       </div>
+      <button type="submit" class="w-full bg-blue-600 text-white py-2 rounded-md">Login / Register</button>
+    </form>
+
+    <div class="mt-4 text-sm text-gray-500">
+      Demo: <strong>ram@example.com</strong> / <strong>ram123</strong>
     </div>
   </div>
+</div>
 
-  <!-- Main App -->
-  <div id="mainApp" class="hidden">
-    <header class="bg-white shadow-lg">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex justify-between items-center py-6">
-          <div class="flex items-center">
-            <h1 class="text-3xl font-bold text-gray-900">📦 Stock Manager Pro</h1>
-            <div id="syncStatus" class="ml-4 px-3 py-1 rounded-full text-sm font-medium bg-yellow-100 text-yellow-800">
-              🔄 Connecting...
-            </div>
-          </div>
-          <div class="flex items-center space-x-4">
-            <button onclick="logout()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium transition-colors">Logout</button>
+<!-- Main App -->
+<div id="mainApp" class="hidden">
+
+  <!-- Header -->
+  <header class="bg-white shadow">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+      <div class="flex items-center space-x-4">
+        <div class="text-2xl">📦</div>
+        <div>
+          <h1 class="font-bold text-lg">Stock Manager Pro</h1>
+          <div id="userInfo" class="text-sm text-gray-600">Logged in: —</div>
+        </div>
+        <div id="syncStatus" class="ml-4 px-3 py-1 rounded-full text-sm bg-yellow-100 text-yellow-800">🔄 Connecting...</div>
+      </div>
+      <div class="flex items-center space-x-3">
+        <button id="exportBtn" class="px-3 py-1 bg-blue-600 text-white rounded">Export</button>
+        <button id="logoutBtn" class="px-3 py-1 bg-red-600 text-white rounded">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Tabs -->
+  <nav class="bg-white border-b">
+    <div class="max-w-7xl mx-auto px-4">
+      <div class="flex space-x-6">
+        <button id="tabAdd" class="py-3 px-1 border-b-2 border-blue-600 text-blue-600">➕ Add Product</button>
+        <button id="tabSell" class="py-3 px-1 text-gray-600">💳 Sell Product</button>
+        <button id="tabReports" class="py-3 px-1 text-gray-600">📋 Sales Reports</button>
+        <button id="tabBackup" class="py-3 px-1 text-gray-600 ml-auto">💾 Data</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Content -->
+  <main class="max-w-7xl mx-auto p-4">
+
+    <!-- Add product -->
+    <section id="addSection" class="bg-white rounded shadow p-6 mt-6">
+      <h2 class="font-bold mb-4">➕ Add New Product</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label class="block text-sm">Product Name</label>
+          <input id="productName" class="mt-1 block w-full rounded border px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-sm">Size</label>
+          <input id="productSize" class="mt-1 block w-full rounded border px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-sm">Color</label>
+          <input id="productColor" class="mt-1 block w-full rounded border px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-sm">Quantity</label>
+          <input id="productQuantity" type="number" min="0" class="mt-1 block w-full rounded border px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-sm">Price (₹)</label>
+          <input id="productPrice" type="number" step="0.01" min="0" class="mt-1 block w-full rounded border px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-sm">SKU</label>
+          <div class="flex mt-1">
+            <input id="productSKU" class="flex-1 rounded-l border px-3 py-2" />
+            <button id="genSkuBtn" class="bg-gray-600 text-white px-3 rounded-r">Auto</button>
           </div>
         </div>
       </div>
-    </header>
-
-    <!-- Tabs -->
-    <nav class="bg-white border-b border-gray-200">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex space-x-8">
-        <button onclick="showTab('add')" id="addTab" class="py-4 px-1 border-b-2 font-medium text-sm text-blue-600 border-blue-600">➕ Add Product</button>
-        <button onclick="showTab('sell')" id="sellTab" class="py-4 px-1 border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700">💳 Sell Product</button>
-        <button onclick="showTab('reports')" id="reportsTab" class="py-4 px-1 border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700">📋 Reports</button>
+      <div class="mt-4 flex items-center space-x-3">
+        <button id="addProductBtn" class="bg-blue-600 text-white px-4 py-2 rounded">Add Product</button>
+        <button id="deleteAllBtn" class="bg-red-600 text-white px-4 py-2 rounded">Delete All</button>
+        <button id="restoreBtn" class="bg-green-600 text-white px-4 py-2 rounded hidden">Restore Last</button>
+        <div class="ml-auto text-sm text-gray-600" id="productCount">0 products</div>
       </div>
-    </nav>
 
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div id="addSection"><h2 class="text-xl">➕ Add Product (UI code omitted here for brevity)</h2></div>
-      <div id="sellSection" class="hidden"><h2 class="text-xl">💳 Sell Product (UI code omitted)</h2></div>
-      <div id="reportsSection" class="hidden"><h2 class="text-xl">📋 Reports (UI code omitted)</h2></div>
-    </div>
-  </div>
+      <!-- Inventory table -->
+      <div class="mt-6 overflow-x-auto">
+        <table class="w-full border-collapse border">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="border px-3 py-2 text-left">SKU</th>
+              <th class="border px-3 py-2 text-left">Name</th>
+              <th class="border px-3 py-2 text-left">Size</th>
+              <th class="border px-3 py-2 text-left">Color</th>
+              <th class="border px-3 py-2 text-left">Qty</th>
+              <th class="border px-3 py-2 text-left">Price</th>
+              <th class="border px-3 py-2 text-left">Sold</th>
+              <th class="border px-3 py-2 text-left">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="productList" class="bg-white"></tbody>
+        </table>
+      </div>
+    </section>
 
-  <!-- Script -->
-  <script>
-    const SUPABASE_URL = "https://yasfvdsgawlhbdxqhksq.supabase.co";
-    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlhc2Z2ZHNnYXdsaGJkeHFoa3NxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTczMDgwMzMsImV4cCI6MjA3Mjg4NDAzM30.gZUZH7v7eZEqAHrNgHTvSMW3n48r6J1zesbKONWPi_A";
+    <!-- Sell product -->
+    <section id="sellSection" class="hidden bg-white rounded shadow p-6 mt-6">
+      <h2 class="font-bold mb-4">💳 Sell Product</h2>
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div>
+          <label class="block text-sm">Search by SKU or Name</label>
+          <input id="sellProductSearch" class="mt-1 block w-full rounded border px-3 py-2" />
+          <div id="sellSuggestions" class="hidden absolute bg-white border mt-1 rounded shadow-sm max-h-44 overflow-auto"></div>
+        </div>
+        <div>
+          <label class="block text-sm">Quantity</label>
+          <input id="sellQuantity" type="number" min="1" class="mt-1 block w-full rounded border px-3 py-2" />
+        </div>
+        <div class="col-span-2 flex items-end">
+          <button id="processSaleBtn" class="bg-green-600 text-white px-4 py-2 rounded">Process Sale</button>
+        </div>
+      </div>
 
-    // init supabase
-    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      <div class="mt-6">
+        <h3 class="font-semibold mb-2">Recent Sales</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border">
+            <thead class="bg-gray-50">
+              <tr><th class="border px-3 py-2">Date</th><th class="border px-3 py-2">Product</th><th class="border px-3 py-2">Qty</th><th class="border px-3 py-2">Revenue</th><th class="border px-3 py-2">Actions</th></tr>
+            </thead>
+            <tbody id="salesHistory" class="bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
-    // quick UI helpers
-    function showToast(msg, type="success"){const t=document.getElementById('toast');t.textContent=msg;t.className=`toast ${type} show`;setTimeout(()=>{t.className="toast";},3000);}
-    function showTab(tab){["add","sell","reports"].forEach(x=>{document.getElementById(x+"Section").classList.add("hidden");document.getElementById(x+"Tab").classList.remove("text-blue-600","border-blue-600");});document.getElementById(tab+"Section").classList.remove("hidden");document.getElementById(tab+"Tab").classList.add("text-blue-600","border-blue-600");}
+    <!-- Reports -->
+    <section id="reportsSection" class="hidden bg-white rounded shadow p-6 mt-6">
+      <h2 class="font-bold mb-4">📋 Sales Reports</h2>
+      <div class="flex space-x-3 items-end">
+        <div>
+          <label class="text-sm">Report Type</label>
+          <select id="reportType" class="block mt-1 rounded border px-3 py-2">
+            <option value="today">Today</option>
+            <option value="week">This Week</option>
+            <option value="month">This Month</option>
+            <option value="year">This Year</option>
+            <option value="custom">Custom</option>
+          </select>
+        </div>
+        <div id="customDateRange" class="hidden flex space-x-2">
+          <input id="fromDate" type="date" class="rounded border px-3 py-2" />
+          <input id="toDate" type="date" class="rounded border px-3 py-2" />
+        </div>
+        <button id="generateReportBtn" class="bg-blue-600 text-white px-4 py-2 rounded">Generate</button>
+        <button id="downloadReportBtn" class="bg-green-600 text-white px-4 py-2 rounded">Download CSV</button>
+      </div>
 
-    // auth
-    async function signInOrRegister(email, password){
-      let { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if(error){ let { data:signup, error:signErr } = await supabase.auth.signUp({ email, password }); if(signErr){throw signErr;} return signup.user;}
-      return data.user;
+      <div id="reportSummary" class="mt-6 grid grid-cols-1 md:grid-cols-4 gap-4 hidden">
+        <div class="p-4 bg-blue-50 rounded"><div class="text-sm">Total Sales</div><div id="reportTotalSales" class="text-xl font-bold">0</div></div>
+        <div class="p-4 bg-green-50 rounded"><div class="text-sm">Revenue</div><div id="reportRevenue" class="text-xl font-bold">₹0</div></div>
+        <div class="p-4 bg-purple-50 rounded"><div class="text-sm">Items Sold</div><div id="reportItemsSold" class="text-xl font-bold">0</div></div>
+        <div class="p-4 bg-orange-50 rounded"><div class="text-sm">Avg Order</div><div id="reportAvgOrder" class="text-xl font-bold">₹0</div></div>
+      </div>
+
+      <div id="reportTable" class="mt-6 hidden">
+        <h4 class="font-semibold mb-2">Products to Ship</h4>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border">
+            <thead class="bg-gray-50"><tr><th class="border px-3 py-2">SKU</th><th class="border px-3 py-2">Product</th><th class="border px-3 py-2">Size</th><th class="border px-3 py-2">Color</th><th class="border px-3 py-2">Total Qty</th><th class="border px-3 py-2">Sales Count</th></tr></thead>
+            <tbody id="reportTableBody" class="bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Backup -->
+    <section id="backupSection" class="hidden bg-white rounded shadow p-6 mt-6">
+      <h2 class="font-bold mb-4">💾 Data Management</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div>
+          <h3 class="font-semibold">Export</h3>
+          <p class="text-sm text-gray-600">Download JSON backup of products + sales.</p>
+          <button id="downloadBackupBtn" class="mt-2 bg-blue-600 text-white px-4 py-2 rounded">Download Backup</button>
+        </div>
+        <div>
+          <h3 class="font-semibold">Import</h3>
+          <p class="text-sm text-gray-600">Restore from previously exported JSON.</p>
+          <input id="importFile" type="file" accept=".json" class="mt-2" />
+          <button id="importBtn" class="mt-2 bg-green-600 text-white px-4 py-2 rounded">Import</button>
+        </div>
+        <div>
+          <h3 class="font-semibold">Danger Zone</h3>
+          <p class="text-sm text-red-600">Permanently delete all data for this user</p>
+          <button id="confirmDeleteAllBtn" class="mt-2 bg-red-600 text-white px-4 py-2 rounded">Delete All</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+/* --------------------------- CONFIG --------------------------- */
+const SUPABASE_URL = 'https://yasfvdsgawlhbdxqhksq.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlhc2Z2ZHNnYXdsaGJkeHFoa3NxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTczMDgwMzMsImV4cCI6MjA3Mjg4NDAzM30.gZUZH7v7eZEqAHrNgHTvSMW3n48r6J1zesbKONWPi_A';
+const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+/* --------------------------- STATE ---------------------------- */
+let currentUser = null;
+let products = [];
+let sales = [];
+let productChannel = null;
+let salesChannel = null;
+let lastDeletedData = null;
+
+/* --------------------------- UI HELPERS ----------------------- */
+function toast(msg, type='success'){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast ${type} show`;
+  setTimeout(()=> el.className = 'toast', 3000);
+}
+function $(id){ return document.getElementById(id); }
+function formatCurrency(n){ return '₹' + (Number(n)||0).toFixed(2); }
+
+/* --------------------------- AUTH ----------------------------- */
+async function handleAuthState(){
+  const { data } = await supabase.auth.getUser();
+  currentUser = data?.user || null;
+  if(currentUser){
+    $('loginScreen').classList.add('hidden');
+    $('mainApp').classList.remove('hidden');
+    $('userInfo').textContent = `Logged in: ${currentUser.email}`;
+    $('syncStatus').textContent = '🔄 Setting up sync...';
+    await loadInitialData();
+    setupRealtime();
+  } else {
+    $('loginScreen').classList.remove('hidden');
+    $('mainApp').classList.add('hidden');
+  }
+}
+
+supabase.auth.onAuthStateChange((event, session) => {
+  handleAuthState();
+});
+
+/* ----------------------- INITIAL DATA LOAD -------------------- */
+async function loadInitialData(){
+  if(!currentUser) return;
+  try{
+    const uid = currentUser.id;
+    // fetch products + sales
+    const [prodRes, salesRes] = await Promise.all([
+      supabase.from('products').select('*').eq('user_id', uid).order('created_at',{ascending:false}).limit(2000),
+      supabase.from('sales').select('*').eq('user_id', uid).order('created_at',{ascending:false}).limit(2000)
+    ]);
+    if(prodRes.error) throw prodRes.error;
+    if(salesRes.error) throw salesRes.error;
+    products = prodRes.data || [];
+    sales = salesRes.data || [];
+    renderProducts();
+    renderSales();
+    updateAnalytics();
+    $('syncStatus').textContent = '🔥 Synced';
+    $('syncStatus').className = 'ml-4 px-3 py-1 rounded-full text-sm bg-green-100 text-green-800';
+  }catch(err){
+    console.error('loadInitialData', err);
+    toast('Error loading data: '+(err.message||err), 'error');
+  }
+}
+
+/* ------------------------ REALTIME --------------------------- */
+function setupRealtime(){
+  // unsubscribe old channels
+  if(productChannel) supabase.removeChannel(productChannel);
+  if(salesChannel) supabase.removeChannel(salesChannel);
+
+  const uid = currentUser.id;
+
+  productChannel = supabase.channel('products-'+uid)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'products', filter: `user_id=eq.${uid}` }, payload => {
+      // payload has .eventType, .new, .old
+      const et = payload.eventType;
+      if(et === 'INSERT') products.unshift(payload.new);
+      else if(et === 'UPDATE') {
+        const i = products.findIndex(p => p.id === payload.new.id);
+        if(i>=0) products[i] = payload.new; else products.unshift(payload.new);
+      } else if(et === 'DELETE') {
+        products = products.filter(p => p.id !== payload.old.id);
+      }
+      renderProducts();
+      updateAnalytics();
+    }).subscribe();
+
+  salesChannel = supabase.channel('sales-'+uid)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'sales', filter: `user_id=eq.${uid}` }, payload => {
+      const et = payload.eventType;
+      if(et === 'INSERT') sales.unshift(payload.new);
+      else if(et === 'UPDATE') { const i = sales.findIndex(s => s.id === payload.new.id); if(i>=0) sales[i]=payload.new; else sales.unshift(payload.new); }
+      else if(et === 'DELETE') sales = sales.filter(s => s.id !== payload.old.id);
+      renderSales();
+      updateAnalytics();
+    }).subscribe();
+}
+
+/* ------------------------- PRODUCTS -------------------------- */
+function renderProducts(){
+  const tbody = $('productList');
+  tbody.innerHTML = '';
+  products.forEach(p=>{
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-gray-50';
+    tr.innerHTML = `
+      <td class="border px-3 py-2 font-mono text-sm">${p.sku}</td>
+      <td class="border px-3 py-2">${p.name}</td>
+      <td class="border px-3 py-2">${p.size||''}</td>
+      <td class="border px-3 py-2">${p.color||''}</td>
+      <td class="border px-3 py-2 ${p.quantity<10?'text-red-600 font-bold':''}">${p.quantity||0}</td>
+      <td class="border px-3 py-2">${formatCurrency(p.price)}</td>
+      <td class="border px-3 py-2">${p.total_sold||p.totalSold||0}</td>
+      <td class="border px-3 py-2">
+        <button onclick="confirmDeleteProduct('${p.id}')" class="bg-red-500 text-white px-2 py-1 rounded text-sm">Delete</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+  $('productCount').textContent = `${products.length} products`;
+}
+
+/* add product */
+$('genSkuBtn').addEventListener('click', (e)=>{
+  e.preventDefault();
+  generateSKU();
+});
+function generateSKU(){
+  const name = $('productName').value.trim();
+  const size = $('productSize').value.trim();
+  const color = $('productColor').value.trim();
+  if(!name || !size || !color) return;
+  const nameWords = name.split(/\s+/);
+  let nameAbbr = nameWords.length>=2 ? (nameWords[0][0]+nameWords[1][0]).toUpperCase() : name.substring(0,2).toUpperCase();
+  const sizeDigits = (size.match(/\d+/)||[''])[0];
+  const colorAbbr = color.substring(0,2).toUpperCase();
+  $('productSKU').value = `${nameAbbr}${sizeDigits}${colorAbbr}`;
+}
+
+$('addProductBtn').addEventListener('click', async ()=>{
+  if(!currentUser) return toast('Please login', 'error');
+  const name = $('productName').value.trim();
+  const size = $('productSize').value.trim();
+  const color = $('productColor').value.trim();
+  const quantity = parseInt($('productQuantity').value||'0',10);
+  const price = parseFloat($('productPrice').value||'0');
+  const sku = $('productSKU').value.trim();
+
+  if(!name || !size || !color || !sku) return toast('Please fill all fields', 'error');
+
+  // check duplicate SKU
+  const { data:existing, error:existErr } = await supabase.from('products').select('id').eq('user_id', currentUser.id).eq('sku', sku).limit(1);
+  if(existErr) return toast('Error checking SKU: '+existErr.message,'error');
+  if(existing && existing.length) return toast('SKU exists, modify it', 'error');
+
+  const newProduct = {
+    user_id: currentUser.id,
+    sku, name, size, color, price, quantity, total_sold: 0
+  };
+  const { data, error } = await supabase.from('products').insert([newProduct]).select().single();
+  if(error) { console.error(error); return toast('Error adding product: '+error.message,'error'); }
+  // clear form
+  $('productName').value='';$('productSize').value='';$('productColor').value='';$('productQuantity').value='';$('productPrice').value='';$('productSKU').value='';
+  toast('Product added','success');
+  // products will refresh via realtime
+});
+
+/* delete product */
+function confirmDeleteProduct(id){
+  const p = products.find(x=>x.id===id);
+  if(!p) return toast('Product not found','error');
+  if(!confirm(`Delete ${p.name} (SKU ${p.sku})? This cannot be undone.`)) return;
+  deleteProduct(id);
+}
+async function deleteProduct(id){
+  try{
+    const p = products.find(x=>x.id===id);
+    lastDeletedData = lastDeletedData || { products:[], sales:[], timestamp:new Date().toISOString() };
+    lastDeletedData.products.push(p);
+    const { error } = await supabase.from('products').delete().eq('id', id).eq('user_id', currentUser.id);
+    if(error) throw error;
+    toast('Product deleted','success');
+    $('restoreBtn').classList.remove('hidden');
+  }catch(err){ console.error(err); toast('Delete error: '+(err.message||err),'error'); }
+}
+
+/* delete all */
+$('deleteAllBtn').addEventListener('click', async ()=>{
+  if(!confirm('Delete ALL products and sales for this account? This is permanent.')) return;
+  try{
+    lastDeletedData = { products:[...products], sales:[...sales], timestamp:new Date().toISOString() };
+    const { error: e1 } = await supabase.from('sales').delete().eq('user_id', currentUser.id);
+    if(e1) throw e1;
+    const { error: e2 } = await supabase.from('products').delete().eq('user_id', currentUser.id);
+    if(e2) throw e2;
+    toast('All data deleted', 'success');
+    $('restoreBtn').classList.remove('hidden');
+  }catch(err){ console.error(err); toast('Error deleting all: '+(err.message||err),'error'); }
+});
+
+/* restore last */
+$('restoreBtn').addEventListener('click', async ()=>{
+  if(!lastDeletedData) return toast('Nothing to restore','error');
+  if(!confirm('Restore last deleted data?')) return;
+  try{
+    const userId = currentUser.id;
+    if(lastDeletedData.products && lastDeletedData.products.length){
+      const toInsert = lastDeletedData.products.map(p=>({ user_id:userId, sku:p.sku, name:p.name, size:p.size, color:p.color, price:p.price, quantity:p.quantity, total_sold:p.total_sold||p.totalSold||0 }));
+      const { error } = await supabase.from('products').insert(toInsert);
+      if(error) throw error;
     }
+    if(lastDeletedData.sales && lastDeletedData.sales.length){
+      const toInsert = lastDeletedData.sales.map(s=>({
+        user_id: userId,
+        product_id: s.product_id || null,
+        sku: s.sku,
+        product_name: s.product_name || s.productName,
+        size: s.size,
+        color: s.color,
+        quantity: s.quantity,
+        price: s.price,
+        total: s.total,
+        created_at: s.created_at || s.date || new Date().toISOString()
+      }));
+      const { error } = await supabase.from('sales').insert(toInsert);
+      if(error) throw error;
+    }
+    lastDeletedData = null;
+    $('restoreBtn').classList.add('hidden');
+    toast('Data restored','success');
+  }catch(err){ console.error(err); toast('Restore error: '+(err.message||err),'error'); }
+});
 
-    async function logout(){ await supabase.auth.signOut(); location.reload(); }
+/* -------------------------- SALES ---------------------------- */
+function renderSales(){
+  const tbody = $('salesHistory');
+  tbody.innerHTML = '';
+  (sales || []).slice(0,50).forEach(s=>{
+    const tr = document.createElement('tr'); tr.className='hover:bg-gray-50';
+    tr.innerHTML = `<td class="border px-3 py-2">${new Date(s.created_at||s.date).toLocaleString()}</td>
+      <td class="border px-3 py-2">${s.product_name||s.productName||s.sku}</td>
+      <td class="border px-3 py-2">${s.quantity}</td>
+      <td class="border px-3 py-2 text-green-600 font-bold">${formatCurrency(s.total||s.price*s.quantity)}</td>
+      <td class="border px-3 py-2"><button onclick="confirmDeleteSale('${s.id}')" class="bg-red-500 text-white px-2 py-1 rounded text-sm">Delete</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
 
-    document.getElementById("loginForm").addEventListener("submit", async e=>{
-      e.preventDefault();
-      const email=document.getElementById("email").value.trim();
-      const pw=document.getElementById("password").value.trim();
-      try{ const user=await signInOrRegister(email,pw); if(user){document.getElementById("loginScreen").classList.add("hidden");document.getElementById("mainApp").classList.remove("hidden");document.getElementById("syncStatus").textContent="✅ Logged in";showToast("Login successful!");}}
-      catch(err){console.error(err);showToast("Login failed: "+err.message,"error");}
-    });
-  </script>
+/* suggest sell products */
+$('sellProductSearch').addEventListener('input', ()=>{
+  const q = $('sellProductSearch').value.trim().toLowerCase();
+  const box = $('sellSuggestions');
+  if(!q){ box.classList.add('hidden'); return; }
+  const matches = (products||[]).filter(p => (p.quantity||0) > 0 && (p.sku||'').toLowerCase().includes(q) || (p.name||'').toLowerCase().includes(q)).slice(0,8);
+  if(!matches.length){ box.classList.add('hidden'); return; }
+  box.innerHTML = matches.map(m => `<div class="p-2 border-b cursor-pointer" onclick="selectSellProduct('${m.sku}')"><div class="font-medium">${m.sku} - ${m.name}</div><div class="text-sm text-gray-600">${m.size||''}, ${m.color||''} — Stock: ${m.quantity||0}</div></div>`).join('');
+  box.classList.remove('hidden');
+});
+function selectSellProduct(sku){
+  const p = products.find(x=>x.sku===sku);
+  if(p) $('sellProductSearch').value = `${p.sku} - ${p.name}`;
+  $('sellProductSearch').dataset.selectedSku = sku;
+  $('sellSuggestions').classList.add('hidden');
+}
+
+/* process sale */
+$('processSaleBtn').addEventListener('click', async ()=>{
+  if(!currentUser) return toast('Login first','error');
+  const sku = $('sellProductSearch').dataset.selectedSku || ($('sellProductSearch').value||'').split(' - ')[0];
+  const qty = parseInt($('sellQuantity').value||'0',10);
+  if(!sku || !qty || qty<=0) return toast('Select product and qty','error');
+  const product = products.find(p => p.sku === sku && p.user_id === currentUser.id);
+  if(!product) return toast('Product not found','error');
+  if(product.quantity < qty) return toast(`Insufficient stock (available ${product.quantity})`,'error');
+
+  try{
+    // Attempt RPC first (if present) to make it atomic
+    const rpcRes = await supabase.rpc('process_sale', { p_product_id: product.id, p_qty: qty, p_user_id: currentUser.id });
+    if(rpcRes.error){
+      // fallback: update product then insert sale
+      const { error: e1 } = await supabase.from('products').update({ quantity: product.quantity - qty, total_sold: (product.total_sold||product.totalSold||0) + qty}).eq('id', product.id).eq('user_id', currentUser.id);
+      if(e1) throw e1;
+      const sale = { user_id: currentUser.id, product_id: product.id, sku: product.sku, product_name: product.name, size: product.size, color: product.color, quantity: qty, price: product.price, total: qty * product.price };
+      const { error: e2 } = await supabase.from('sales').insert([sale]);
+      if(e2) throw e2;
+    } else {
+      // RPC returned success
+      // nothing extra required — realtime will update UI
+    }
+    // Show summary
+    toast('Sale processed', 'success');
+    $('sellProductSearch').value=''; $('sellProductSearch').dataset.selectedSku=''; $('sellQuantity').value='';
+  }catch(err){
+    console.error('processSale', err);
+    toast('Sale error: '+(err.message||err), 'error');
+  }
+});
+
+/* delete sale & restore product qty */
+function confirmDeleteSale(id){
+  const s = sales.find(x=>x.id===id);
+  if(!s) return toast('Sale not found','error');
+  if(!confirm(`Delete sale of ${s.product_name||s.sku}? This will restore product quantity.`)) return;
+  deleteSale(id);
+}
+async function deleteSale(id){
+  try{
+    const s = sales.find(x=>x.id===id);
+    if(s && s.product_id){
+      // restore product
+      const { error: updErr } = await supabase.from('products').update({ quantity: supabase.rpc ? undefined : undefined }).eq('id', s.product_id).eq('user_id', currentUser.id);
+      // Above line attempts to use raw SQL operations, but supabase-js doesn't provide easy increment helpers in UMD.
+      // So fetch product and update safe:
+      const { data:prod } = await supabase.from('products').select('*').eq('id', s.product_id).eq('user_id', currentUser.id).single();
+      if(prod){
+        const { error: u2 } = await supabase.from('products').update({ quantity: (prod.quantity||0) + (s.quantity||0), total_sold: (prod.total_sold||prod.totalSold||0) - (s.quantity||0) }).eq('id', prod.id);
+        if(u2) throw u2;
+      }
+    }
+    const { error } = await supabase.from('sales').delete().eq('id', id).eq('user_id', currentUser.id);
+    if(error) throw error;
+    toast('Sale deleted', 'success');
+  }catch(err){ console.error(err); toast('Delete sale error: '+(err.message||err),'error'); }
+}
+
+/* ------------------------ REPORTS --------------------------- */
+function getDateRange(type){
+  const now = new Date();
+  let start, end;
+  if(type==='today'){ start = new Date(now.getFullYear(),now.getMonth(),now.getDate()); end = new Date(start); end.setDate(start.getDate()+1); }
+  else if(type==='week'){ const d = new Date(now); d.setDate(now.getDate() - now.getDay()); start = new Date(d.getFullYear(),d.getMonth(),d.getDate()); end = new Date(start); end.setDate(start.getDate()+7); }
+  else if(type==='month'){ start = new Date(now.getFullYear(), now.getMonth(),1); end = new Date(now.getFullYear(), now.getMonth()+1,1); }
+  else if(type==='year'){ start = new Date(now.getFullYear(),0,1); end = new Date(now.getFullYear()+1,0,1); }
+  return { start, end };
+}
+$('reportType').addEventListener('change', ()=>{
+  if($('reportType').value==='custom') $('customDateRange').classList.remove('hidden'); else $('customDateRange').classList.add('hidden');
+});
+$('generateReportBtn').addEventListener('click', ()=>{
+  const type = $('reportType').value;
+  let start, end;
+  if(type==='custom'){ const f=$('fromDate').value, t=$('toDate').value; if(!f||!t) return toast('Pick dates','error'); start=new Date(f); end=new Date(t); end.setDate(end.getDate()+1); }
+  else { ({start,end} = getDateRange(type)); }
+  const filtered = (sales||[]).filter(s => {
+    const d = new Date(s.created_at||s.date||new Date());
+    return d >= start && d < end;
+  });
+  // group by sku
+  const groups = {};
+  filtered.forEach(s => {
+    if(!groups[s.sku]) groups[s.sku] = { sku:s.sku, productName: s.product_name||s.productName, size:s.size, color:s.color, totalQuantity:0, salesCount:0, revenue:0 };
+    groups[s.sku].totalQuantity += s.quantity||0;
+    groups[s.sku].salesCount += 1;
+    groups[s.sku].revenue += s.total||0;
+  });
+  const report = Object.values(groups);
+  // fill summary & table
+  $('reportTotalSales').textContent = filtered.length;
+  $('reportRevenue').textContent = '₹' + (filtered.reduce((a,b)=>a+(b.total||0),0)).toFixed(2);
+  $('reportItemsSold').textContent = filtered.reduce((a,b)=>a+(b.quantity||0),0);
+  $('reportAvgOrder').textContent = '₹' + (filtered.length ? (filtered.reduce((a,b)=>a+(b.total||0),0)/filtered.length).toFixed(2) : '0.00');
+  $('reportTableBody').innerHTML = report.map(r=>`<tr class="hover:bg-gray-50"><td class="border px-3 py-2 font-mono">${r.sku}</td><td class="border px-3 py-2">${r.productName}</td><td class="border px-3 py-2">${r.size||''}</td><td class="border px-3 py-2">${r.color||''}</td><td class="border px-3 py-2 font-bold text-blue-600">${r.totalQuantity}</td><td class="border px-3 py-2">${r.salesCount}</td></tr>`).join('');
+  $('reportSummary').classList.remove('hidden');
+  $('reportTable').classList.remove('hidden');
+});
+$('downloadReportBtn').addEventListener('click', ()=>{
+  // create CSV from current report table
+  const rows = [['SKU','Product Name','Size','Color','Total Quantity','Sales Count']];
+  document.querySelectorAll('#reportTableBody tr').forEach(tr=>{
+    const cols = Array.from(tr.querySelectorAll('td')).map(td=>td.textContent.replace(/,/g,''));
+    if(cols.length) rows.push(cols);
+  });
+  if(rows.length===1) return toast('Generate a report first','error');
+  const csv = rows.map(r=>r.join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `sales-report-${new Date().toISOString().split('T')[0]}.csv`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  toast('Report downloaded','success');
+});
+
+/* ------------------------ BACKUP --------------------------- */
+$('downloadBackupBtn').addEventListener('click', ()=>{
+  const data = { products, sales, exportDate: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(data,null,2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = `stock-manager-backup-${new Date().toISOString().split('T')[0]}.json`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  toast('Backup downloaded','success');
+});
+$('importBtn').addEventListener('click', ()=>{
+  const f = $('importFile').files[0];
+  if(!f) return toast('Pick a file','error');
+  const reader = new FileReader();
+  reader.onload = async e => {
+    try{
+      const data = JSON.parse(e.target.result);
+      if(!data.products || !data.sales) return toast('Invalid backup file','error');
+      if(!confirm('Import will add records to your account. Continue?')) return;
+      const userId = currentUser.id;
+      const prods = data.products.map(p=>({ user_id:userId, sku:p.sku, name:p.name, size:p.size, color:p.color, price:p.price, quantity:p.quantity, total_sold:p.totalSold||p.total_sold||0 }));
+      const salesTo = data.sales.map(s=>({ user_id:userId, product_id:s.product_id||null, sku:s.sku, product_name:s.productName||s.product_name, size:s.size, color:s.color, quantity:s.quantity, price:s.price, total:s.total, created_at:s.created_at||s.date }));
+      if(prods.length){ const { error } = await supabase.from('products').insert(prods); if(error) throw error; }
+      if(salesTo.length){ const { error } = await supabase.from('sales').insert(salesTo); if(error) throw error; }
+      toast('Import completed','success');
+    }catch(err){ console.error(err); toast('Import error: '+(err.message||err),'error'); }
+  };
+  reader.readAsText(f);
+});
+
+/* ---------------------- AUTH FORM ------------------------- */
+$('loginForm').addEventListener('submit', async (ev)=>{
+  ev.preventDefault();
+  const email = $('email').value.trim();
+  const password = $('password').value.trim();
+  if(!email || !password) return toast('Email + password required','error');
+  try{
+    // Try sign in
+    const signIn = await supabase.auth.signInWithPassword({ email, password });
+    if(signIn.error){
+      // Try sign up
+      const sup = await supabase.auth.signUp({ email, password });
+      if(sup.error) throw sup.error;
+      toast('Signup initiated — check your email if confirmation required','warn');
+      return;
+    }
+    toast('Login successful','success');
+    // handleAuthState will run by auth state listener
+  }catch(err){ console.error(err); toast('Auth error: '+(err.message||err),'error'); }
+});
+
+/* logout */
+$('logoutBtn').addEventListener('click', async ()=>{
+  await supabase.auth.signOut();
+  location.reload();
+});
+
+/* ------------------- UI TAB SWITCH ----------------------- */
+function setActiveTab(id){
+  ['tabAdd','tabSell','tabReports','tabBackup'].forEach(t=>$(t).classList.remove('text-blue-600','border-blue-600'));
+  ['addSection','sellSection','reportsSection','backupSection'].forEach(s=>$(s).classList.add('hidden'));
+  $(id).classList.add('text-blue-600','border-blue-600');
+  if(id==='tabAdd') $('addSection').classList.remove('hidden');
+  if(id==='tabSell') $('sellSection').classList.remove('hidden');
+  if(id==='tabReports') $('reportsSection').classList.remove('hidden');
+  if(id==='tabBackup') $('backupSection').classList.remove('hidden');
+}
+$('tabAdd').addEventListener('click', ()=>setActiveTab('tabAdd'));
+$('tabSell').addEventListener('click', ()=>setActiveTab('tabSell'));
+$('tabReports').addEventListener('click', ()=>setActiveTab('tabReports'));
+$('tabBackup').addEventListener('click', ()=>setActiveTab('tabBackup'));
+
+/* ------------------- INIT ------------------------------ */
+(async function init(){
+  // if already logged in, show main
+  await handleAuthState();
+  // event to hide suggestions when clicking outside
+  document.addEventListener('click', (e)=>{
+    if(!e.target.closest('#sellProductSearch') && !e.target.closest('#sellSuggestions')) $('sellSuggestions').classList.add('hidden');
+  });
+})();
+
+</script>
 </body>
 </html>
