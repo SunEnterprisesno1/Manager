@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>📦 Stock Manager Pro</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase client (UMD build) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js/dist/umd/supabase.min.js"></script>
+  <style>
+    .chart-bar { transition: width 0.3s ease; }
+    .suggestion-item:hover { background-color: #f3f4f6; }
+    #suggestions { max-height: 200px; overflow-y: auto; z-index: 1000; }
+    .fade-in { animation: fadeIn 0.3s ease-in; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px);} to { opacity: 1; transform: translateY(0);} }
+    .login-container { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
+    .toast { position: fixed; bottom: 20px; right: 20px; padding: 12px 20px; border-radius: 4px; color: white; z-index: 1000; opacity: 0; transform: translateY(20px); transition: opacity 0.3s, transform 0.3s; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.success { background-color: #10B981; }
+    .toast.error { background-color: #EF4444; }
+    .toast.warning { background-color: #F59E0B; }
+  </style>
+</head>
+<body class="bg-gray-100">
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <!-- Login -->
+  <div id="loginScreen" class="login-container flex items-center justify-center">
+    <div class="bg-white rounded-lg shadow-2xl p-8 w-full max-w-md">
+      <div class="text-center mb-8">
+        <h1 class="text-3xl font-bold text-gray-800 mb-2">📦 Stock Manager Pro</h1>
+        <p class="text-gray-600">Multi-Device Inventory System</p>
+      </div>
+      <form id="loginForm" class="space-y-6">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+          <input type="email" id="email" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter your email" required>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
+          <input type="password" id="password" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter password" required>
+        </div>
+        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-medium transition-colors">
+          Login / Register
+        </button>
+      </form>
+      <div class="mt-6 p-4 bg-blue-50 rounded-lg">
+        <p class="text-sm text-blue-800"><strong>Demo Account:</strong></p>
+        <p class="text-sm text-blue-600">Email: ram@example.com</p>
+        <p class="text-sm text-blue-600">Password: ram123</p>
+        <p class="text-xs text-blue-500 mt-2">New accounts are created automatically if they don't exist</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="mainApp" class="hidden">
+    <header class="bg-white shadow-lg">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between items-center py-6">
+          <div class="flex items-center">
+            <h1 class="text-3xl font-bold text-gray-900">📦 Stock Manager Pro</h1>
+            <div id="syncStatus" class="ml-4 px-3 py-1 rounded-full text-sm font-medium bg-yellow-100 text-yellow-800">
+              🔄 Connecting...
+            </div>
+          </div>
+          <div class="flex items-center space-x-4">
+            <button onclick="logout()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium transition-colors">Logout</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Tabs -->
+    <nav class="bg-white border-b border-gray-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex space-x-8">
+        <button onclick="showTab('add')" id="addTab" class="py-4 px-1 border-b-2 font-medium text-sm text-blue-600 border-blue-600">➕ Add Product</button>
+        <button onclick="showTab('sell')" id="sellTab" class="py-4 px-1 border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700">💳 Sell Product</button>
+        <button onclick="showTab('reports')" id="reportsTab" class="py-4 px-1 border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700">📋 Reports</button>
+      </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div id="addSection"><h2 class="text-xl">➕ Add Product (UI code omitted here for brevity)</h2></div>
+      <div id="sellSection" class="hidden"><h2 class="text-xl">💳 Sell Product (UI code omitted)</h2></div>
+      <div id="reportsSection" class="hidden"><h2 class="text-xl">📋 Reports (UI code omitted)</h2></div>
+    </div>
+  </div>
+
+  <!-- Script -->
+  <script>
+    const SUPABASE_URL = "https://yasfvdsgawlhbdxqhksq.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlhc2Z2ZHNnYXdsaGJkeHFoa3NxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTczMDgwMzMsImV4cCI6MjA3Mjg4NDAzM30.gZUZH7v7eZEqAHrNgHTvSMW3n48r6J1zesbKONWPi_A";
+
+    // init supabase
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // quick UI helpers
+    function showToast(msg, type="success"){const t=document.getElementById('toast');t.textContent=msg;t.className=`toast ${type} show`;setTimeout(()=>{t.className="toast";},3000);}
+    function showTab(tab){["add","sell","reports"].forEach(x=>{document.getElementById(x+"Section").classList.add("hidden");document.getElementById(x+"Tab").classList.remove("text-blue-600","border-blue-600");});document.getElementById(tab+"Section").classList.remove("hidden");document.getElementById(tab+"Tab").classList.add("text-blue-600","border-blue-600");}
+
+    // auth
+    async function signInOrRegister(email, password){
+      let { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if(error){ let { data:signup, error:signErr } = await supabase.auth.signUp({ email, password }); if(signErr){throw signErr;} return signup.user;}
+      return data.user;
+    }
+
+    async function logout(){ await supabase.auth.signOut(); location.reload(); }
+
+    document.getElementById("loginForm").addEventListener("submit", async e=>{
+      e.preventDefault();
+      const email=document.getElementById("email").value.trim();
+      const pw=document.getElementById("password").value.trim();
+      try{ const user=await signInOrRegister(email,pw); if(user){document.getElementById("loginScreen").classList.add("hidden");document.getElementById("mainApp").classList.remove("hidden");document.getElementById("syncStatus").textContent="✅ Logged in";showToast("Login successful!");}}
+      catch(err){console.error(err);showToast("Login failed: "+err.message,"error");}
+    });
+  </script>
+</body>
+</html>
